@@ -562,10 +562,13 @@ body[data-material="acrylic"] .app {
 .card-title {
   flex: 1 1 auto;
   min-width: 0;
+  margin: 0;
   border: none;
   outline: none;
   background: transparent;
+  font-family: inherit;
   font-size: calc(var(--font-size) + 1px);
+  line-height: 1.4;
   color: var(--ink);
   font-weight: 600;
   padding: 3px 2px;
@@ -582,10 +585,22 @@ body[data-material="acrylic"] .app {
 .card-title:focus {
   background: var(--surface-strong);
   font-weight: 600;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
 }
+/* 展开后的标题：多行完整显示，高度由 renderer.js 按内容自适应。 */
+textarea.card-title {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: clip;
+  resize: none;
+  min-height: 26px;
+}
+textarea.card-title:focus { overflow: hidden; }
+.task-card.is-expanded .task-row { align-items: flex-start; }
+.task-card.is-expanded .card-checkbox,
+.task-card.is-expanded .card-toggle { margin-top: 3px; }
+/* 备注已展开时，右侧预览冗余，隐藏后把宽度让给标题。 */
+.task-card.is-expanded .card-note-meta { display: none; }
 .task-card.is-done .card-title {
   color: var(--ink-mute);
   text-decoration: line-through;
@@ -1114,6 +1129,16 @@ body[data-material="acrylic"] .app {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 备注展开时标题完整换行显示；时间与展开箭头仍对齐首行。 */
+.archive-card.is-expanded .card-title-row { align-items: flex-start; }
+.archive-card.is-expanded .card-title-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+.archive-card.is-expanded .archive-card-time,
+.archive-card.is-expanded .card-toggle { margin-top: 3px; }
 .archive-card-time {
   font-size: 10px;
   color: var(--ink-mute);
