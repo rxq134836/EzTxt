@@ -350,6 +350,8 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
              data-placeholder="在此输入 Markdown 备注… (Ctrl+B 加粗 / Ctrl+K 代码 / Ctrl+Shift+[ ] 列表 / 输入 \`\`\`js 回车=代码块)"></div>
       </div>
     `;
+    // 展开状态使用多行标题编辑器，完整显示长标题；折叠时仍保持单行省略。
+    if (item.expanded) syncTitleEditor(li, true);
     // 异步把 Markdown 渲染成所见即所得内容（marked 在 preload 中同步执行，
     // contextBridge 直接返回字符串；Promise.resolve 兼容两种形态）
     Promise.resolve(api.renderMarkdown(item.note || ''))
@@ -663,6 +665,34 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
     meta.classList.toggle('is-empty', !item.note);
   }
 
+  /** 根据展开状态切换标题编辑器：折叠=input，展开=自动增高的 textarea。 */
+  function syncTitleEditor(card, expanded) {
+    const current = card.querySelector('.card-title');
+    if (!current) return;
+    const wantedTag = expanded ? 'TEXTAREA' : 'INPUT';
+    if (current.tagName === wantedTag) {
+      if (expanded) resizeTitleEditor(current);
+      return;
+    }
+
+    const next = document.createElement(wantedTag);
+    next.className = 'card-title';
+    next.dataset.action = 'edit-title';
+    next.placeholder = '新任务…';
+    next.spellcheck = false;
+    next.value = current.value;
+    if (expanded) next.rows = 1;
+    current.replaceWith(next);
+    if (expanded) resizeTitleEditor(next);
+  }
+
+  /** textarea 随内容自动增高，避免内部滚动或固定高度截断。 */
+  function resizeTitleEditor(el) {
+    if (!el || el.tagName !== 'TEXTAREA') return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+
   function updateCardTitleDom(id) {
     const el = cardElById(id);
     if (!el) return;
@@ -671,6 +701,7 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
     const titleInput = el.querySelector('.card-title');
     if (titleInput && titleInput.value !== item.title) {
       titleInput.value = item.title;
+      resizeTitleEditor(titleInput);
     }
   }
 
@@ -693,6 +724,7 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
     const item = findItem(id);
     if (!item) return;
     el.classList.toggle('is-expanded', !!item.expanded);
+    syncTitleEditor(el, !!item.expanded);
     const tb = el.querySelector('.card-toggle');
     if (tb) tb.classList.toggle('is-expanded', !!item.expanded);
   }
@@ -1549,10 +1581,13 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
     const action = actionEl.dataset.action;
 
     if (action === 'edit-title') {
-      const v = target.value;
+      // 标题始终按单行数据保存；粘贴多行文本时合并为空格。
+      const v = target.value.replace(/\r?\n/g, ' ');
+      if (v !== target.value) target.value = v;
       const it = findItem(id);
       if (!it) return;
       if (v !== it.title) updateTitle(id, v);
+      resizeTitleEditor(target);
     } else if (action === 'edit-divider-label') {
       // 分割线可选标题：空则隐藏输入框（仅 hover 显示占位），非空常显
       const v = target.value;
@@ -1576,6 +1611,15 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
     const actionEl = target.closest ? target.closest('[data-action]') : null;
     if (!actionEl) return;
     const action = actionEl.dataset.action;
+
+    if (action === 'edit-title') {
+      // 标题保持单行语义：回车结束编辑，不插入换行。
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        target.blur();
+      }
+      return;
+    }
 
     if (action === 'edit-note') {
       // 所见即所得编辑器（contenteditable）：用原生富文本命令，格式即时可见
@@ -2424,12 +2468,36 @@ let miniMouseIgnoring = false; // mini 态鼠标穿透状态
     // 上报 CSS 视口尺寸（innerWidth/innerHeight）给主进程：
     // 设置窗口的自定义尺寸弹窗用它在主窗口调整大小时实时同步数值。
     function reportViewportSize() {
+      // 窗口宽度变化会改变标题换行，重新计算已展开标题的高度。
+      taskListEl.querySelectorAll('textarea.card-title').forEach(resizeTitleEditor);
       if (!api.reportWindowSize) return;
       api.reportWindowSize({ width: window.innerWidth, height: window.innerHeight });
     }
     window.addEventListener('resize', reportViewportSize);
     // 初始上报一次（等布局稳定）
     setTimeout(reportViewportSize, 300);
+
+    // 启动自动检查发现新版本 → 轻提示（到设置页下载安装，与 FlowSpec 一致）
+    const updateToast = $('#updateToast');
+    const updateToastText = $('#updateToastText');
+    let lastToastVersion = '';
+    if (api.onUpdateStatus && updateToast && updateToastText) {
+      api.onUpdateStatus((payload) => {
+        if (!payload || payload.phase !== 'available' || !payload.info) return;
+        // 同一版本只提示一次（FlowSpec 行为）
+        if (payload.info.version === lastToastVersion) return;
+        lastToastVersion = payload.info.version;
+        updateToastText.textContent = '发现新版本 v' + payload.info.version + '，点击前往设置更新';
+        updateToast.classList.remove('hidden');
+      });
+      $('#btnUpdateToastSettings')?.addEventListener('click', () => {
+        updateToast.classList.add('hidden');
+        api.openSettings?.();
+      });
+      $('#btnUpdateToastClose')?.addEventListener('click', () => {
+        updateToast.classList.add('hidden');
+      });
+    }
 
     window.addEventListener('beforeunload', () => {
       if (isDirty) {

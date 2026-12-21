@@ -597,10 +597,13 @@ body[data-material="translucent"] .settings-window::before {
 .card-title {
   flex: 1 1 auto;
   min-width: 0;
+  margin: 0;
   border: none;
   outline: none;
   background: transparent;
+  font-family: inherit;
   font-size: calc(var(--font-size) + 1px);
+  line-height: 1.4;
   color: var(--ink);
   font-weight: 600;
   padding: 3px 2px;
@@ -617,10 +620,22 @@ body[data-material="translucent"] .settings-window::before {
 .card-title:focus {
   background: var(--surface-strong);
   font-weight: 600;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
 }
+/* 展开后的标题：多行完整显示，高度由 renderer.js 按内容自适应。 */
+textarea.card-title {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: clip;
+  resize: none;
+  min-height: 26px;
+}
+textarea.card-title:focus { overflow: hidden; }
+.task-card.is-expanded .task-row { align-items: flex-start; }
+.task-card.is-expanded .card-checkbox,
+.task-card.is-expanded .card-toggle { margin-top: 3px; }
+/* 备注已展开时，右侧预览冗余，隐藏后把宽度让给标题。 */
+.task-card.is-expanded .card-note-meta { display: none; }
 .task-card.is-done .card-title {
   color: var(--ink-mute);
   text-decoration: line-through;
@@ -1149,6 +1164,16 @@ body[data-material="translucent"] .settings-window::before {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 备注展开时标题完整换行显示；时间与展开箭头仍对齐首行。 */
+.archive-card.is-expanded .card-title-row { align-items: flex-start; }
+.archive-card.is-expanded .card-title-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+.archive-card.is-expanded .archive-card-time,
+.archive-card.is-expanded .card-toggle { margin-top: 3px; }
 .archive-card-time {
   font-size: 10px;
   color: var(--ink-mute);
@@ -1559,12 +1584,60 @@ body[data-material="acrylic"] .settings-window {
   font-size: calc(var(--font-size) - 2px);
   color: var(--ink-mute);
 }
-/* 软件更新：按钮行 */
+/* 软件更新：按钮行 / 下载进度（更新源内置，不在界面展示） */
 .update-actions {
   display: flex;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 8px;
 }
+.update-progress { margin-top: 8px; }
+.update-progress-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.update-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+#btnDownloadUpdate { border-color: var(--accent); color: var(--accent); }
+#btnInstallUpdate { border-color: var(--accent); color: var(--accent); }
+
+/* 主窗口：发现新版本的轻提示 */
+.update-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 7px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  background: var(--bg-solid);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  font-size: calc(var(--font-size) - 1px);
+  color: var(--ink);
+}
+.update-toast-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.update-toast button {
+  flex: 0 0 auto;
+  border: none;
+  background: var(--accent);
+  color: var(--bg-solid);
+  border-radius: 12px;
+  padding: 3px 9px;
+  font-size: calc(var(--font-size) - 2px);
+  cursor: pointer;
+}
+.update-toast button:last-child { background: transparent; color: var(--ink-mute); font-size: var(--font-size); padding: 0 2px; }
 
 /* —— 设置项（外观：主题 / 字体 / 背景） —— */
 .settings-block {
